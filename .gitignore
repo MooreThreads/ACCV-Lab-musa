@@ -1,6 +1,7 @@
 build/
 **/build/
 **/_skbuild/
+/.musa_build/
 
 .vscode/
 *.code-workspace

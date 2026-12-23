@@ -16,6 +16,8 @@
 
 #include <assert.h>
 
+#include "draw_heatmap_runtime.h"
+
 #define THREADS_PER_BLOCK 1024
 
 #define CUDA_1D_KERNEL_LOOP(i, n) \

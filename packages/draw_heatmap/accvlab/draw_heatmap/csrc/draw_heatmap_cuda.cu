@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#include "draw_heatmap_cuda_kernel.cuh"
+#include "draw_heatmap_launchers.cuh"
 #include <ATen/cuda/CUDAContext.h>
 #include <cuda.h>
-#include <cuda_runtime.h>
 #include <torch/extension.h>
 
 #define CHECK_CUDA(x) TORCH_CHECK(x.is_cuda(), #x " must be a CUDA tensor")
@@ -29,12 +28,9 @@
 void draw_heatmap_cuda(cudaStream_t stream, float* heatmap, const int* centers, const int* radii,
                        const int* heatmap_idxes, int height, int width, float diameter_to_sigma_factor,
                        float k_scale, int num_targets, int num_heatmaps) {
-    int grid_dim = (num_targets + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK;
-    draw_heatmap_cuda_kernel<<<grid_dim, THREADS_PER_BLOCK, 0, stream>>>(
-        heatmap, centers, radii, heatmap_idxes, height, width, diameter_to_sigma_factor, k_scale, num_targets,
-        num_heatmaps);
-
-    cudaError_t err = cudaGetLastError();
+    const cudaError_t err =
+        accvlab::draw_heatmap::launch_flattened(stream, heatmap, centers, radii, heatmap_idxes, height, width,
+                                                diameter_to_sigma_factor, k_scale, num_targets, num_heatmaps);
     if (err != cudaSuccess) {
         printf("Error in draw_heatmap_cuda: %s\n", cudaGetErrorString(err));
     }
@@ -44,16 +40,9 @@ void draw_heatmap_batched_cuda(cudaStream_t stream, float* heatmap, const int* c
                                const int* nums_targets, int height, int width, int max_num_targets,
                                float diameter_to_sigma_factor, float k_scale, int batch_size,
                                const int max_num_classes = 0, const int* labels = nullptr) {
-    dim3 grid_dim;
-    grid_dim.x = batch_size + THREADS_PER_BLOCK_BATCHED.x - 1 / THREADS_PER_BLOCK_BATCHED.x;
-    grid_dim.y = max_num_targets + THREADS_PER_BLOCK_BATCHED.y - 1 / THREADS_PER_BLOCK_BATCHED.y;
-    grid_dim.z = 1;
-
-    draw_heatmap_batched_cuda_kernel<<<grid_dim, THREADS_PER_BLOCK_BATCHED, 0, stream>>>(
-        heatmap, centers, radii, nums_targets, height, width, max_num_targets, diameter_to_sigma_factor,
-        k_scale, batch_size, max_num_classes, labels);
-
-    cudaError_t err = cudaGetLastError();
+    const cudaError_t err = accvlab::draw_heatmap::launch_batched(
+        stream, heatmap, centers, radii, nums_targets, height, width, max_num_targets,
+        diameter_to_sigma_factor, k_scale, batch_size, max_num_classes, labels);
     if (err != cudaSuccess) {
         printf("Error in draw_heatmap_cuda: %s\n", cudaGetErrorString(err));
     }
